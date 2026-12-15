@@ -1,19 +1,70 @@
 import { StatusBar } from 'expo-status-bar';
 import { Pressable, StyleSheet, Text, View, Image, ScrollView, ActivityIndicator } from 'react-native';
 import React, { useState, useEffect } from 'react';
+import { auth, db } from './firebase';
+import { doc, getDoc, serverTimestamp, setDoc} from 'firebase/firestore';
+import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
+
 
 export default function App() {
-  const [result, setResult] = useState({})
+  const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [uid, setUid] = useState(null)
+  const [dbload, setDbload] = useState(true)
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (user) {
+        setUid(user.uid)
+      } else {
+        signInAnonymously(auth).catch((error) => {
+          console.error(error)
+        })
+      }
+    })
+    
+    return () => unsubscribe();
+  }, [])
+
+  useEffect(() => {
+    if (!uid) return
+
+    async function loadToday() {
+      try {
+        const snap = await getDoc(newsRef(uid))
+        if (snap.exists()) {
+          setResult(snap.data())
+        }
+      } catch (error) {
+        console.error(error)
+      } finally {
+        setDbload(false)
+      }
+    }
+
+    loadToday()
+  }, [uid])    
+
+  function localDate() {
+    const d = new Date()
+    const year = d.getFullYear()
+    const month = (d.getMonth() + 1).toString().padStart(2, "0")
+    const day = d.getDate().toString().padStart(2, "0")
+    return year + "-" +  month + "-" + day
+  }
+
+  function newsRef(uid) {
+    return doc(db, "users", uid, "dailyNews", localDate())
+  }
   
   async function apiCall() {
     setLoading(true)
     const apiArray = [spaceflightApi, guardianApi]
     const randomNumber = Math.floor(Math.random() * apiArray.length)
-    console.log(randomNumber)
 
     try {
       const res = await apiArray[randomNumber]()
+      await setDoc(newsRef(uid), { ...res, createdAt: serverTimestamp() })
       setResult(res)
     } catch (error) {
       console.error(error)
@@ -23,7 +74,8 @@ export default function App() {
   }
 
   async function spaceflightApi() {
-    const res = await fetch('https://api.spaceflightnewsapi.net/v4/articles/?limit=1')
+
+    const res = await fetch(`https://api.spaceflightnewsapi.net/v4/articles/?limit=1&offset=${Math.floor(Math.random() * 10)}`)
     
     if (!res.ok) {
       throw new Error("api kald fejlede med status " + res.status)
@@ -53,12 +105,14 @@ export default function App() {
       body: msg.response.results[0].fields.bodyText
     }
   }
-
+  
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Pressable onPress={apiCall} disabled={loading}><Text>News Button</Text></Pressable>
-
-      {loading === true && (
+      {!dbload && result === null && (
+        <Pressable onPress={apiCall} disabled={loading || uid === null}><Text>News Button</Text></Pressable>
+      )}
+      
+      {(dbload || loading) && (
         <ActivityIndicator size="large" color="#448844"></ActivityIndicator>
       )}
       
@@ -66,9 +120,10 @@ export default function App() {
         <View style={styles.scrollContent}>
           <Text>{result.title}</Text>
           <Text>{result.source}</Text>
+          {!!result.image && (
+            <Image source={{uri: result.image}} style={styles.image} />
+          )}
           <Text>{result.body}</Text>
-          <Image source={{uri: result.image}}
-            style={{width: 200, height: 200}} />
         </View>
       )}
 
@@ -90,4 +145,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 20
   },
+  image: {
+    width: 300,
+    height: 300
+  }
 });
