@@ -1,9 +1,10 @@
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, StyleSheet, Text, View, Image, ScrollView, ActivityIndicator } from 'react-native';
-import React, { useState, useEffect } from 'react';
+import { Pressable, StyleSheet, Text, ScrollView, ActivityIndicator } from 'react-native';
+import { useState, useEffect } from 'react';
 import { auth, db } from './firebase';
 import { doc, getDoc, serverTimestamp, setDoc} from 'firebase/firestore';
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
+import NewsCard from './NewsCard';
 
 
 export default function App() {
@@ -11,6 +12,7 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [uid, setUid] = useState(null)
   const [dbload, setDbload] = useState(true)
+  const [fail, setFail] = useState(false)
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -41,7 +43,7 @@ export default function App() {
         setDbload(false)
       }
     }
-
+    
     loadToday()
   }, [uid])    
 
@@ -68,6 +70,7 @@ export default function App() {
       setResult(res)
     } catch (error) {
       console.error(error)
+      setFail(true)
     } finally {
       setLoading(false)
     }
@@ -86,7 +89,9 @@ export default function App() {
       title: msg.results[0].title,
       source: msg.results[0].news_site,
       image: msg.results[0].image_url,
-      body: msg.results[0].summary
+      body: msg.results[0].summary,
+      api: "Spaceflight",
+      url: msg.results[0].url
     }
   }
 
@@ -102,32 +107,40 @@ export default function App() {
       title: msg.response.results[0].webTitle,
       source: msg.response.results[0].sectionName,
       image: msg.response.results[0].fields.thumbnail,
-      body: msg.response.results[0].fields.bodyText
+      body: msg.response.results[0].fields.bodyText,
+      api: "The Guardian",
+      url: msg.response.results[0].webUrl
     }
   }
   
+  
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      {!dbload && result === null && (
-        <Pressable onPress={apiCall} disabled={loading || uid === null}><Text>News Button</Text></Pressable>
-      )}
-      
-      {(dbload || loading) && (
-        <ActivityIndicator size="large" color="#448844"></ActivityIndicator>
-      )}
-      
-      {result !== null && (
-        <View style={styles.scrollContent}>
-          <Text>{result.title}</Text>
-          <Text>{result.source}</Text>
-          {!!result.image && (
-            <Image source={{uri: result.image}} style={styles.image} />
+      {!fail && (
+        <>
+          {!dbload && result === null && (
+            <Pressable style={styles.button} onPress={apiCall} disabled={loading || uid === null}><Text>News Button</Text></Pressable>
           )}
-          <Text>{result.body}</Text>
-        </View>
+          
+          {(dbload || loading) && (
+            <ActivityIndicator size="large" color="#448844"></ActivityIndicator>
+          )}
+          
+          {result !== null && (
+            <NewsCard result={result}></NewsCard>
+          )}
+        </>
       )}
 
+      {fail && (
+        <>
+          <Text style={styles.text}>Prøv igen, api kald mislykkede</Text>
+          <Pressable style={styles.button} onPress={apiCall} disabled={loading || uid === null}><Text style={styles.text}>News Button</Text></Pressable>
+        </>
+      )}
+  
       <StatusBar style="auto" />
+      
     </ScrollView>
   );
 }
@@ -141,12 +154,16 @@ const styles = StyleSheet.create({
     padding: 30,
     marginTop: 20
   },
-  scrollContent: {
-    alignItems: 'center',
-    marginTop: 20
+  text: {
+    fontFamily: 'roboto',
+    fontSize: 25
   },
-  image: {
-    width: 300,
-    height: 300
+  button: {
+    borderWidth: 2,
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: '#eeffee',
+    marginTop: 15
+
   }
 });
