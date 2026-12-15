@@ -21,7 +21,7 @@ export default function NewsCard({ result}) {
             )}
             <Pressable onPress={_handlePressButtonAsync} ><Text style={styles.button}>{result.url}</Text></Pressable>
             <Text style={styles.text}>{result.body}</Text>
-            <Text style={styles.text}>Kom Tilbage I morgen</Text>
+            <Text style={[styles.text, styles.tilbageTekst]}>Kom Tilbage I morgen!</Text>
         </View>
         )
         
@@ -40,10 +40,16 @@ const styles = StyleSheet.create({
   },
   text: {
     fontFamily: "Roboto",
-    fontSize: 20
+    fontSize: 17,
+    lineHeight: 30,
+    textAlign: 'left',
   },
   button: {
     textDecorationLine: 'underline',
     color: 'blue'
+  },
+  tilbageTekst: {
+    margin: 25,
+
   }
 });
